@@ -20,13 +20,18 @@ package org.killbill.billing.util.cache;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import org.killbill.billing.ErrorCode;
 import org.killbill.billing.tenant.api.Tenant;
 import org.killbill.billing.tenant.api.TenantApiException;
 import org.killbill.billing.tenant.api.TenantInternalApi;
 import org.killbill.billing.util.cache.Cachable.CacheType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Singleton
 public class TenantCacheLoader extends BaseCacheLoader<String, Tenant> {
+
+    private final Logger logger = LoggerFactory.getLogger(TenantCacheLoader.class);
 
     private final TenantInternalApi tenantApi;
 
@@ -46,7 +51,13 @@ public class TenantCacheLoader extends BaseCacheLoader<String, Tenant> {
         try {
             return tenantApi.getTenantByApiKey(key);
         } catch (final TenantApiException e) {
-            throw new IllegalStateException("TenantCacheLoader cannot find value for key " + key);
+            if (e.getCode() == ErrorCode.TENANT_DOES_NOT_EXIST_FOR_API_KEY.getCode()) {
+                logger.info("TenantCacheLoader cannot find value for key " + key);
+
+                return null;
+            }
+
+            throw new IllegalStateException("Unable to retrieve tenant " + key);
         }
     }
 }
